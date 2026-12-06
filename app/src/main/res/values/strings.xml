@@ -1,0 +1,6 @@
+<resources>
+    <!-- Nome provvisorio: il brand definitivo si sceglie nella fase Brand. -->
+    <string name="app_name">Navigator</string>
+    <string name="home_title">Mappa</string>
+    <string name="home_status">Struttura dell\'app pronta. La mappa arriva nella Fase 2.</string>
+</resources>
