@@ -1,6 +1,10 @@
 <resources>
     <!-- Nome provvisorio: il brand definitivo si sceglie nella fase Brand. -->
     <string name="app_name">Navigator</string>
-    <string name="home_title">Mappa</string>
-    <string name="home_status">Struttura dell\'app pronta. La mappa arriva nella Fase 2.</string>
+    <string name="search_hint">Cerca un luogo</string>
+    <string name="my_location">La mia posizione</string>
+    <string name="error_query_short">Scrivi almeno 3 caratteri.</string>
+    <string name="error_no_results">Nessun risultato trovato.</string>
+    <string name="error_network">Ricerca non disponibile. Controlla la connessione e riprova.</string>
+    <string name="error_rate_limited">Troppe ricerche ravvicinate. Riprova tra qualche secondo.</string>
 </resources>

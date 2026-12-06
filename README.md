@@ -1,8 +1,18 @@
 # Navigator (nome provvisorio)
 
 Navigatore Android con trasporto pubblico ATB/TEB di Bergamo.
-**Stato: Fase 1 (struttura del progetto).** Non è ancora un navigatore: la mappa arriva nella Fase 2.
+**Stato: Fase 2 (mappa, posizione, ricerca luoghi).** Non è ancora un navigatore: mancano routing e navigazione.
 Stato dettagliato dei moduli: vedi `CONTINUITY.md`.
+
+## Aggiornare il repository con una nuova versione
+
+Decomprimi lo ZIP, poi su GitHub: Add file → Upload files, trascina tutte le cartelle e i file, Commit changes.
+I file con lo stesso percorso vengono sostituiti.
+
+## Limiti attuali della ricerca
+
+La ricerca usa il server pubblico Nominatim, adatto solo a prove personali (1 richiesta al secondo per l'intera app).
+Prima di distribuire l'app serve un servizio autogestito. Vedi `CONTINUITY.md`.
 
 ## Ottenere l'APK (senza installare nulla sul PC)
 
