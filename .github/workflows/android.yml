@@ -62,6 +62,19 @@ jobs:
           path: ${{ env.DEBUG_APK }}
           if-no-files-found: error
           retention-days: 14
+      - name: Inspect official ATB and TEB NeTEx snapshots
+        run: |
+          mkdir -p "$RUNNER_TEMP/netex"
+          curl --fail --location --retry 3 --max-time 180 \
+            "https://www.cciss.it/nap/mmtis/public/api/v1/download/blob/Asset/131309/checkedResource" \
+            --output "$RUNNER_TEMP/netex/atb.xml.gz"
+          curl --fail --location --retry 3 --max-time 180 \
+            "https://www.cciss.it/nap/mmtis/public/api/v1/download/blob/Asset/663958/checkedResource" \
+            --output "$RUNNER_TEMP/netex/teb.xml.gz"
+          gzip --test "$RUNNER_TEMP/netex/atb.xml.gz"
+          gzip --test "$RUNNER_TEMP/netex/teb.xml.gz"
+          python3 tools/inspect-netex.py ATB "$RUNNER_TEMP/netex/atb.xml.gz"
+          python3 tools/inspect-netex.py TEB "$RUNNER_TEMP/netex/teb.xml.gz"
       - name: Decode release keystore
         if: env.HAS_KEYSTORE == 'true'
         env:
