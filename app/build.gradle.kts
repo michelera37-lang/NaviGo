@@ -16,11 +16,19 @@ android {
         applicationId = "it.example.navigator" // DA CAMBIARE dopo la scelta del brand
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     signingConfigs {
+        // Chiave di debug condivisa e PUBBLICA (password standard "android"): serve solo a far
+        // installare le build di prova una sopra l'altra. Mai usarla per la release.
+        create("sharedDebug") {
+            storeFile = rootProject.file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (keystorePath != null) {
             create("release") {
                 storeFile = file(keystorePath)
@@ -33,6 +41,7 @@ android {
 
     buildTypes {
         debug {
+            signingConfig = signingConfigs.getByName("sharedDebug")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }

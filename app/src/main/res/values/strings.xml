@@ -7,4 +7,16 @@
     <string name="error_no_results">Nessun risultato trovato.</string>
     <string name="error_network">Ricerca non disponibile. Controlla la connessione e riprova.</string>
     <string name="error_rate_limited">Troppe ricerche ravvicinate. Riprova tra qualche secondo.</string>
+    <string name="mode_car">Auto</string>
+    <string name="mode_walk">A piedi</string>
+    <string name="mode_bike">Bici</string>
+    <string name="route_calculate">Calcola percorso</string>
+    <string name="route_close">Chiudi</string>
+    <string name="route_alternative">Percorso %1$d · %2$s</string>
+    <string name="route_arrival">Arrivo alle %1$s</string>
+    <string name="route_note">Stima senza traffico in tempo reale. Calcolo di prova tramite servizio pubblico.</string>
+    <string name="error_no_location">Posizione non disponibile. Attiva la posizione e riprova.</string>
+    <string name="error_no_route">Nessun percorso trovato con questo mezzo.</string>
+    <string name="error_route_network">Calcolo non disponibile. Controlla la connessione e riprova.</string>
+    <string name="error_route_rate_limited">Troppe richieste ravvicinate. Riprova tra qualche secondo.</string>
 </resources>

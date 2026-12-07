@@ -76,6 +76,10 @@ class SearchViewModel(
         }
     }
 
+    fun onClearSelection() {
+        _state.update { it.copy(selected = null) }
+    }
+
     private fun fail(error: SearchError) {
         _state.update { it.copy(loading = false, results = emptyList(), error = error) }
     }

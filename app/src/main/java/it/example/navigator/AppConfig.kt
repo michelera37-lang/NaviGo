@@ -9,7 +9,10 @@ object AppConfig {
     const val START_LON = 9.6773
     const val START_ZOOM = 12.0
 
+    /** Server di routing Valhalla pubblico (FOSSGIS): max 1 richiesta/s, nessuna garanzia, solo prove. */
+    const val ROUTING_BASE_URL = "https://valhalla1.openstreetmap.de"
+
     /** User-Agent che identifica l'app, richiesto dalla policy del Nominatim pubblico. */
     const val USER_AGENT =
-        "Navigator/0.2 (Android; build di prova; https://github.com/michelera37-lang/NaviGo)"
+        "Navigator/0.3 (Android; build di prova; https://github.com/michelera37-lang/NaviGo)"
 }
