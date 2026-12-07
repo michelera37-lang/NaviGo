@@ -350,7 +350,6 @@ fun MapScreen(
             TransitPanel(
                 onClose = { showTransitPanel = false },
                 onStopSelected = { stop ->
-                    showTransitPanel = false
                     map?.let { currentMap ->
                         if (currentMap.locationComponent.isLocationComponentActivated) {
                             currentMap.locationComponent.cameraMode = CameraMode.NONE
