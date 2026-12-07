@@ -102,6 +102,15 @@ class TransitRepository(context: Context) {
                             "Longitude" -> if (stopDepth >= 0 && longitude == null) {
                                 longitude = parser.nextText().trim().toDoubleOrNull()
                             }
+                            "pos" -> if (stopDepth >= 0 && (latitude == null || longitude == null)) {
+                                // The official ATB/TEB StopPlace samples encode their centroid
+                                // as GML "latitude longitude", not separate Latitude/Longitude tags.
+                                val coordinates = parseNetexCoordinatePair(parser.nextText())
+                                if (coordinates != null) {
+                                    latitude = latitude ?: coordinates.first
+                                    longitude = longitude ?: coordinates.second
+                                }
+                            }
                         }
                     }
                     XmlPullParser.END_TAG -> if (
