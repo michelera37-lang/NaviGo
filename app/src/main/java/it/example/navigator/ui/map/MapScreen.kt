@@ -70,6 +70,7 @@ import it.example.navigator.data.geocoding.PlaceResult
 import it.example.navigator.data.routing.Route
 import it.example.navigator.data.routing.RoutePoint
 import it.example.navigator.data.routing.TravelMode
+import it.example.navigator.ui.transit.TransitPanel
 import it.example.navigator.navigation.NavPhase
 import it.example.navigator.navigation.NavigationController
 import it.example.navigator.navigation.NavigationRepository
@@ -112,6 +113,7 @@ fun MapScreen(
     var hasFineLocation by remember { mutableStateOf(context.hasFineLocationPermission()) }
     var askedNotifications by remember { mutableStateOf(false) }
     var showDirections by remember { mutableStateOf(false) }
+    var showTransitPanel by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -274,6 +276,7 @@ fun MapScreen(
                     onQueryChange = viewModel::onQueryChange,
                     onSearch = viewModel::search,
                     onSelect = viewModel::onSelect,
+                    onOpenTransit = { showTransitPanel = true },
                 )
             }
         }
@@ -342,6 +345,25 @@ fun MapScreen(
                 )
             }
         }
+
+        if (showTransitPanel) {
+            TransitPanel(
+                onClose = { showTransitPanel = false },
+                onStopSelected = { stop ->
+                    map?.let { currentMap ->
+                        if (currentMap.locationComponent.isLocationComponentActivated) {
+                            currentMap.locationComponent.cameraMode = CameraMode.NONE
+                        }
+                        currentMap.animateCamera(
+                            CameraUpdateFactory.newLatLngZoom(
+                                LatLng(stop.latitude, stop.longitude),
+                                16.0,
+                            )
+                        )
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -352,6 +374,7 @@ private fun SearchPanel(
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onSelect: (PlaceResult) -> Unit,
+    onOpenTransit: () -> Unit,
 ) {
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -378,6 +401,12 @@ private fun SearchPanel(
                     unfocusedIndicatorColor = Color.Transparent,
                 ),
             )
+            TextButton(
+                onClick = onOpenTransit,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Trasporto pubblico · ATB e TEB")
+            }
             if (state.loading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
