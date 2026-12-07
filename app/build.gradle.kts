@@ -4,31 +4,19 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Firma release: le credenziali arrivano SOLO da variabili d'ambiente
-// (GitHub Secrets in CI). Nessuna password nel codice sorgente.
 val keystorePath: String? = System.getenv("KEYSTORE_PATH")
 
 android {
     namespace = "it.example.navigator"
     compileSdk = 35
-
     defaultConfig {
-        applicationId = "it.example.navigator" // DA CAMBIARE dopo la scelta del brand
+        applicationId = "it.example.navigator"
         minSdk = 26
         targetSdk = 35
         versionCode = 4
         versionName = "0.4.0"
     }
-
     signingConfigs {
-        // Chiave di debug condivisa e PUBBLICA (password standard "android"): serve solo a far
-        // installare le build di prova una sopra l'altra. Mai usarla per la release.
-        create("sharedDebug") {
-            storeFile = rootProject.file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
         if (keystorePath != null) {
             create("release") {
                 storeFile = file(keystorePath)
@@ -38,40 +26,23 @@ android {
             }
         }
     }
-
     buildTypes {
-        debug {
-            signingConfig = signingConfigs.getByName("sharedDebug")
-            applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
-        }
+        debug { }
         release {
             isMinifyEnabled = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
-            if (keystorePath != null) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
         }
     }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures {
-        compose = true
-    }
+    buildFeatures { compose = true }
 }
-
 kotlin {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-    }
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
-
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -86,7 +57,6 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     debugImplementation(libs.androidx.compose.ui.tooling)
-
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
 }
