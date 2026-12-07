@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspect a gzip-compressed NeTEx XML snapshot without loading it all in memory."""
+"""Inspect NeTEx snapshots and print bounded structural samples."""
 from __future__ import annotations
 
 import collections
@@ -7,6 +7,15 @@ import gzip
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+SAMPLE_TAGS = {
+    "StopPlace",
+    "ScheduledStopPoint",
+    "StopPointInJourneyPattern",
+    "ServiceJourney",
+    "TimetabledPassingTime",
+    "Line",
+}
 
 
 def local_name(tag: str) -> str:
@@ -18,7 +27,6 @@ def inspect(operator: str, archive: Path) -> int:
     root_tag: str | None = None
     root_attributes: dict[str, str] = {}
     samples: list[tuple[str, str]] = []
-
     with gzip.open(archive, "rb") as stream:
         for event, elem in ET.iterparse(stream, events=("start", "end")):
             if event == "start" and root_tag is None:
@@ -39,9 +47,35 @@ def inspect(operator: str, archive: Path) -> int:
     print(f"xml_root={root_tag}")
     print(f"root_attributes={root_attributes}")
     print("element_counts=" + ", ".join(
-        f"{name}:{count}" for name, count in counts.most_common(40)
+        f"{name}:{count}" for name, count in counts.most_common(45)
     ))
     print("sample_identifiers=" + repr(samples))
+
+    # A second bounded pass preserves only the first instance of each target
+    # subtree, so the actual NeTEx references and nesting can be inspected.
+    seen: set[str] = set()
+    active_tag: str | None = None
+    active_depth = -1
+    with gzip.open(archive, "rb") as stream:
+        for event, elem in ET.iterparse(stream, events=("start", "end")):
+            name = local_name(elem.tag)
+            if event == "start" and active_tag is None and name in SAMPLE_TAGS and name not in seen:
+                active_tag = name
+                active_depth = 1
+            elif event == "start" and active_tag is not None:
+                active_depth += 1
+            elif event == "end" and active_tag is not None:
+                if active_depth > 1:
+                    active_depth -= 1
+                else:
+                    xml = ET.tostring(elem, encoding="unicode")
+                    print(f"sample_xml[{active_tag}]=" + xml[:5000])
+                    seen.add(active_tag)
+                    active_tag = None
+                    active_depth = -1
+            if active_tag is None:
+                elem.clear()
+
     if root_tag is None:
         print("ERROR: XML document is empty", file=sys.stderr)
         return 1
