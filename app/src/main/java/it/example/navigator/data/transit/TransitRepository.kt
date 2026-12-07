@@ -8,6 +8,8 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,7 +58,7 @@ class TransitRepository(context: Context) {
             }
             // Verifica il gzip prima di sostituire l'ultima copia valida.
             GZIPInputStream(BufferedInputStream(FileInputStream(temporary))).use { it.read() }
-            check(temporary.renameTo(destination)) { "Impossibile salvare la cache trasporti" }
+            Files.move(temporary.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } catch (error: Exception) {
             temporary.delete()
             throw error
@@ -66,9 +68,10 @@ class TransitRepository(context: Context) {
     }
 
     private fun parseStops(operator: TransitOperator, archive: File): List<TransitStop> {
+        val input = GZIPInputStream(BufferedInputStream(FileInputStream(archive)))
         val parser = Xml.newPullParser().apply {
             setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
-            setInput(GZIPInputStream(BufferedInputStream(FileInputStream(archive))), "UTF-8")
+            setInput(input, "UTF-8")
         }
         val result = mutableListOf<TransitStop>()
         var stopDepth = -1
@@ -119,7 +122,7 @@ class TransitRepository(context: Context) {
                 event = parser.next()
             }
         } finally {
-            runCatching { parser.setInput(null as java.io.InputStream?, null) }
+            input.close()
         }
         check(result.isNotEmpty()) { "Nessuna fermata valida trovata nel dataset ${operator.displayName}" }
         return result.sortedBy { it.name.lowercase() }
