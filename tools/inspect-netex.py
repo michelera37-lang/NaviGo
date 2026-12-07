@@ -13,6 +13,10 @@ SAMPLE_TAGS = {
     "ScheduledStopPoint",
     "StopPointInJourneyPattern",
     "ServiceJourney",
+    "ServiceJourneyPattern",
+    "JourneyPattern",
+    "Route",
+    "DayType",
     "TimetabledPassingTime",
     "Line",
 }
@@ -36,7 +40,7 @@ def inspect(operator: str, archive: Path) -> int:
             if event == "end":
                 name = local_name(elem.tag)
                 counts[name] += 1
-                if name in {"StopPlace", "Quay", "Line", "ServiceJourney", "Operator"}:
+                if name in {"StopPlace", "Quay", "Line", "ServiceJourney", "ServiceJourneyPattern", "JourneyPattern", "Route", "Operator"}:
                     identifier = elem.attrib.get("id")
                     if identifier and len(samples) < 20:
                         samples.append((name, identifier))
