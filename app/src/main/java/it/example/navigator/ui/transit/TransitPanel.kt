@@ -105,7 +105,7 @@ fun TransitPanel(
                 LazyColumn(Modifier.weight(1f)) {
                     if (state.selectedStop != null) {
                         item(key = "selected-stop-details") {
-                            val stop = state.selectedStop
+                            val stop = state.selectedStop!!
                             Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
@@ -138,7 +138,7 @@ fun TransitPanel(
                                         color = MaterialTheme.colorScheme.error,
                                     )
                                     state.details != null -> {
-                                        val details = state.details
+                                        val details = state.details!!
                                         Text(
                                             if (details.lines.isEmpty()) "Nessuna linea associata alla fermata"
                                             else "Linee: " + details.lines.joinToString(" · ") { it.publicCode },
