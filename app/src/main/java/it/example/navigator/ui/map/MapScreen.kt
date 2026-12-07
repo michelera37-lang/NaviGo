@@ -70,7 +70,6 @@ import it.example.navigator.data.geocoding.PlaceResult
 import it.example.navigator.data.routing.Route
 import it.example.navigator.data.routing.RoutePoint
 import it.example.navigator.data.routing.TravelMode
-import it.example.navigator.data.transit.TransitStop
 import it.example.navigator.ui.transit.TransitPanel
 import it.example.navigator.navigation.NavPhase
 import it.example.navigator.navigation.NavigationController
