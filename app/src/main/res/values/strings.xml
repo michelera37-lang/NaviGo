@@ -1,22 +1,37 @@
 <resources>
-    <!-- Nome provvisorio: il brand definitivo si sceglie nella fase Brand. -->
-    <string name="app_name">Navigator</string>
+    <string name="app_name">NaviGo</string>
     <string name="search_hint">Cerca un luogo</string>
     <string name="my_location">La mia posizione</string>
     <string name="error_query_short">Scrivi almeno 3 caratteri.</string>
     <string name="error_no_results">Nessun risultato trovato.</string>
     <string name="error_network">Ricerca non disponibile. Controlla la connessione e riprova.</string>
     <string name="error_rate_limited">Troppe ricerche ravvicinate. Riprova tra qualche secondo.</string>
+
     <string name="mode_car">Auto</string>
     <string name="mode_walk">A piedi</string>
     <string name="mode_bike">Bici</string>
     <string name="route_calculate">Calcola percorso</string>
+    <string name="route_start">Avvia</string>
     <string name="route_close">Chiudi</string>
     <string name="route_alternative">Percorso %1$d · %2$s</string>
     <string name="route_arrival">Arrivo alle %1$s</string>
-    <string name="route_note">Stima senza traffico in tempo reale. Calcolo di prova tramite servizio pubblico.</string>
-    <string name="error_no_location">Posizione non disponibile. Attiva la posizione e riprova.</string>
+    <string name="route_note">Stima senza traffico in tempo reale.</string>
+    <string name="directions_show">Indicazioni</string>
+    <string name="directions_hide">Nascondi indicazioni</string>
+    <string name="error_no_location">Posizione non disponibile. Tocca La mia posizione e riprova.</string>
     <string name="error_no_route">Nessun percorso trovato con questo mezzo.</string>
     <string name="error_route_network">Calcolo non disponibile. Controlla la connessione e riprova.</string>
     <string name="error_route_rate_limited">Troppe richieste ravvicinate. Riprova tra qualche secondo.</string>
+
+    <string name="nav_waiting_gps">In attesa del segnale GPS…</string>
+    <string name="nav_recalculating">Ricalcolo del percorso…</string>
+    <string name="nav_arrived">Sei arrivato a destinazione</string>
+    <string name="nav_follow_route">Segui il percorso</string>
+    <string name="nav_recenter">Ricentra</string>
+    <string name="nav_end">Termina</string>
+    <string name="nav_done">Fine</string>
+    <string name="nav_voice_unavailable">Voce italiana non disponibile sul telefono. Installa i dati vocali italiani nelle impostazioni Sintesi vocale.</string>
+    <string name="notif_channel">Navigazione</string>
+    <string name="notif_end">Termina</string>
+    <string name="notif_text">Tra %1$s · arrivo alle %2$s</string>
 </resources>

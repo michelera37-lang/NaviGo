@@ -30,6 +30,7 @@ object ValhallaParser {
                     instruction = instruction,
                     distanceMeters = m.optDouble("length", 0.0) * 1000.0, // Valhalla: km
                     durationSeconds = m.optDouble("time", 0.0),
+                    beginShapeIndex = m.optInt("begin_shape_index", -1),
                 )
             }
         }

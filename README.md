@@ -1,13 +1,20 @@
-# Navigator (nome provvisorio)
+# NaviGo
 
 Navigatore Android con trasporto pubblico ATB/TEB di Bergamo.
-**Stato: Fase 3 parziale (mappa, posizione, ricerca, calcolo percorsi).** La guida passo-passo con voce non c'è ancora.
+**Stato: Fase 3 (mappa, posizione, ricerca, percorsi, guida passo-passo con voce).** Il codice della guida non è ancora stato provato su strada.
 Stato dettagliato dei moduli: vedi `CONTINUITY.md`.
 
 ## Aggiornare il repository con una nuova versione
 
 Decomprimi lo ZIP, poi su GitHub: Add file → Upload files, trascina tutte le cartelle e i file, Commit changes.
 I file con lo stesso percorso vengono sostituiti.
+
+## Come provare la navigazione
+
+La prova più semplice è **a piedi**: scegli una destinazione vicina, tocca A piedi, Calcola percorso, Avvia e cammina.
+Controlla banner, voce italiana, schermo bloccato (la notifica resta) e uscendo volontariamente dal percorso (ricalcolo).
+Se la voce non parte, installa i dati vocali italiani in Impostazioni → Sintesi vocale. Su alcuni telefoni
+(Samsung, Xiaomi...) il risparmio batteria può fermare il servizio: escludi l'app dall'ottimizzazione batteria.
 
 ## Prima installazione di questa versione
 

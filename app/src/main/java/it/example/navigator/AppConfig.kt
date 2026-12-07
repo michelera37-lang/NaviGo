@@ -14,5 +14,5 @@ object AppConfig {
 
     /** User-Agent che identifica l'app, richiesto dalla policy del Nominatim pubblico. */
     const val USER_AGENT =
-        "Navigator/0.3 (Android; build di prova; https://github.com/michelera37-lang/NaviGo)"
+        "NaviGo/0.4 (Android; build di prova; https://github.com/michelera37-lang/NaviGo)"
 }

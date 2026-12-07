@@ -1,6 +1,8 @@
-# Documento di continuità
+# Documento di continuità — NaviGo
 
-Aggiornato a metà Fase 3 (calcolo percorsi scritto, in attesa della prima build; guida passo-passo NON ancora fatta). Serve a riprendere il lavoro se il contesto della conversazione si perde.
+Nome app scelto dall'utente: **NaviGo** (disponibilità del marchio NON verificata). Identificatore tecnico ancora provvisorio (`it.example.navigator`).
+
+Aggiornato a fine Fase 3 (percorsi + guida passo-passo scritti; l'ultima versione compilata e provata dall'utente è la 0.3 con i soli percorsi). Serve a riprendere il lavoro se il contesto della conversazione si perde.
 
 ## Obiettivo
 Navigatore Android gratuito (Kotlin, Compose, Material 3) con mappa, navigazione, trasporto pubblico ATB/TEB
@@ -51,6 +53,15 @@ NON verificato / aperto:
   language it-IT, alternates=2, shape polyline6. Policy: max 1 richiesta/s, nessuna garanzia, non per produzione: SOLO PROVE.
   Interfaccia RoutingProvider sostituibile con Valhalla autogestito. Le stime NON includono traffico live (dichiarato in app).
   HTTP 400 è mappato su "nessun percorso": una richiesta malformata per bug apparirebbe allo stesso modo.
+- Palette (scelta dall'utente, "Cyber Neon"): sfondo #0B0F19, superficie #131B2E, ciano #00F0FF (azioni, percorso), magenta #FF2A85
+  (avvisi/stati: stop, ricalcolo, destinazione), testo #E6EDF7. Derivati miei: #1C2742, #34415F, #93A1BC.
+- Icona: anello orbitale sottile + chevron ciano + punto magenta su sfondo notte; versione monocromatica per icone tematiche.
+- Navigazione (Fase 3b): NavigationEngine (logica pura, testata) + NavigationService in primo piano (tipo location) che usa
+  il GPS di sistema (LocationManager, nessun servizio Google) ogni secondo; voce italiana via TextToSpeech del telefono;
+  stato condiviso con la UI tramite NavigationRepository (singleton in memoria). Nessun permesso di posizione in background:
+  il servizio parte con l'app visibile. Annunci: lontano (auto 300 m, bici 120, piedi 60) e vicino (60/30/20); fuori percorso dopo
+  3 fix oltre soglia (auto 40 m, bici 30, piedi 25, o 2x accuratezza); ricalcolo con pausa di 15 s; arrivo entro 25/15/12 m.
+  Tempo residuo = durata del percorso in proporzione alla distanza residua (stima, senza traffico).
 - Firma debug: debug.keystore committato, chiave pubblica (password "android"), SOLO per far installare le build di prova
   una sopra l'altra. La release usa i GitHub Secrets. Al primo passaggio alla chiave fissa serve disinstallare la vecchia app.
 - Posizione: LocationComponent di MapLibre con motore di default; richiesta permesso solo al tocco di "La mia posizione".
@@ -65,7 +76,8 @@ NON verificato / aperto:
 | Modello Departure/DataFreshness + test | Scritto, test non ancora eseguiti. |
 | Mappa, GPS, ricerca | Codice scritto (MapLibre, posizione, ricerca Nominatim, 4 test sul parser). MAI compilato né provato su telefono. |
 | Calcolo percorsi (auto/piedi/bici, alternative, elenco indicazioni, tratto su mappa) | Codice scritto, 15 test (polilinea, parser, formatter). MAI compilato né provato. |
-| Navigazione guidata (segui posizione, prossima svolta, voce italiana, ricalcolo fuori percorso, background) | NON iniziato |
+| Navigazione guidata (banner prossima svolta, voce italiana, ricalcolo, servizio in primo piano, velocità) | Codice scritto, 10 test sul motore. MAI compilato né provato su strada. Non fatto: corsie, limiti di velocità, simulazione di percorso per provare da fermi. |
+| Grafica 0.4 (scheda compatta, indicazioni grandi, palette Cyber Neon, nuova icona, nome NaviGo) | Scritto, non provato. |
 | Import NeTEx ATB, fermate, orari | NON iniziato (fonte individuata) |
 | TEB, multimodale, traffico, offline, AI | NON iniziato |
 | Backend | NON iniziato |
@@ -77,6 +89,6 @@ NON verificato / aperto:
 
 ## Prossimi passi
 1. Far girare la CI sulla Fase 2, correggere gli errori, provare su telefono.
-2. Navigazione guidata: banner prossima manovra, TTS italiano, rilevamento fuori percorso e ricalcolo, servizio in primo piano (permessi background/notifiche).
+2. Provare la navigazione a piedi (percorso breve): banner, voce, ricalcolo uscendo dal percorso, schermo bloccato. Su alcuni telefoni il risparmio batteria può fermare il servizio.
 3. Nominatim/Valhalla/tile autogestiti: stimare i costi prima di distribuire l'app.
 3. In parallelo: scaricare il NeTEx ATB, ispezionarlo e scrivere l'importer con test su dati reali.

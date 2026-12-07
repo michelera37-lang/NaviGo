@@ -5,10 +5,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,18 +24,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -42,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.Color
@@ -64,6 +70,10 @@ import it.example.navigator.data.geocoding.PlaceResult
 import it.example.navigator.data.routing.Route
 import it.example.navigator.data.routing.RoutePoint
 import it.example.navigator.data.routing.TravelMode
+import it.example.navigator.navigation.NavPhase
+import it.example.navigator.navigation.NavigationController
+import it.example.navigator.navigation.NavigationRepository
+import it.example.navigator.navigation.NavigationUiState
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -95,11 +105,40 @@ fun MapScreen(
     val focusManager = LocalFocusManager.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val routeState by routeViewModel.state.collectAsStateWithLifecycle()
+    val navState by NavigationRepository.state.collectAsStateWithLifecycle()
+    val navActive = navState.phase != NavPhase.IDLE
 
-    var hasLocationPermission by remember { mutableStateOf(context.hasLocationPermission()) }
+    var hasLocationPermission by remember { mutableStateOf(context.hasAnyLocationPermission()) }
+    var hasFineLocation by remember { mutableStateOf(context.hasFineLocationPermission()) }
+    var askedNotifications by remember { mutableStateOf(false) }
+    var showDirections by remember { mutableStateOf(false) }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants -> hasLocationPermission = grants.values.any { it } }
+    ) { grants ->
+        hasLocationPermission = grants.values.any { it }
+        hasFineLocation = context.hasFineLocationPermission()
+    }
+
+    val startNavigation: () -> Unit = {
+        val route = routeState.routes.getOrNull(routeState.selectedIndex)
+        val place = state.selected
+        if (route != null && place != null) {
+            NavigationController.start(context, route, place, routeState.mode)
+        }
+    }
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { startNavigation() } // si parte comunque: senza notifica il servizio funziona lo stesso
+
+    val requestLocation: () -> Unit = {
+        permissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            )
+        )
+    }
 
     val mapView = remember {
         MapLibre.getInstance(context)
@@ -147,6 +186,25 @@ fun MapScreen(
         if (hasLocationPermission && m != null && s != null) enableLocation(context, m, s)
     }
 
+    // Durante la navigazione lo schermo resta acceso e la mappa segue la direzione di marcia.
+    LaunchedEffect(navState.phase) { mapView.keepScreenOn = navState.phase == NavPhase.ACTIVE }
+    LaunchedEffect(navState.phase, map, style, hasLocationPermission) {
+        val m = map ?: return@LaunchedEffect
+        val s = style ?: return@LaunchedEffect
+        if (navState.phase == NavPhase.ACTIVE && hasLocationPermission) {
+            enableLocation(context, m, s)
+            val component = m.locationComponent
+            component.renderMode = RenderMode.GPS
+            component.zoomWhileTracking(17.0)
+            component.tiltWhileTracking(45.0)
+            component.cameraMode = CameraMode.TRACKING_GPS
+        } else if (m.locationComponent.isLocationComponentActivated && m.cameraPosition.tilt > 1.0) {
+            m.locationComponent.tiltWhileTracking(0.0)
+            m.locationComponent.renderMode = RenderMode.COMPASS
+            m.animateCamera(CameraUpdateFactory.tiltTo(0.0))
+        }
+    }
+
     LaunchedEffect(state.selected, map, style) {
         val m = map ?: return@LaunchedEffect
         val s = style ?: return@LaunchedEffect
@@ -156,21 +214,30 @@ fun MapScreen(
                 m.locationComponent.cameraMode = CameraMode.NONE
             }
             m.animateCamera(
-                CameraUpdateFactory.newLatLngZoom(LatLng(place.latitude, place.longitude), 16.0)
+                CameraUpdateFactory.newLatLngZoom(LatLng(place.latitude, place.longitude), 15.0)
             )
         }
     }
 
     // Un nuovo luogo selezionato (o la chiusura) azzera il percorso precedente.
     LaunchedEffect(state.selected) { routeViewModel.clear() }
+    LaunchedEffect(routeState.routes) { showDirections = false }
 
-    LaunchedEffect(routeState.routes, routeState.selectedIndex, style) {
+    // In navigazione si mostra solo il percorso seguito (che cambia se viene ricalcolato).
+    val navRoute = navState.route
+    val shownRoutes = remember(navActive, navRoute, routeState.routes) {
+        if (navActive && navRoute != null) listOf(navRoute) else routeState.routes
+    }
+    val shownIndex = if (navActive) 0 else routeState.selectedIndex
+    LaunchedEffect(shownRoutes, shownIndex, style) {
         val s = style ?: return@LaunchedEffect
-        showRoutes(s, routeState.routes, routeState.selectedIndex)
+        showRoutes(s, shownRoutes, shownIndex)
     }
 
-    LaunchedEffect(routeState.routes, map) {
+    // Inquadra il percorso lasciando libera la mappa sopra la scheda in basso.
+    LaunchedEffect(routeState.routes, showDirections, map) {
         val m = map ?: return@LaunchedEffect
+        if (navActive) return@LaunchedEffect
         val route = routeState.routes.firstOrNull() ?: return@LaunchedEffect
         if (route.shape.size < 2) return@LaunchedEffect
         val bounds = LatLngBounds.Builder()
@@ -180,9 +247,10 @@ fun MapScreen(
             m.locationComponent.cameraMode = CameraMode.NONE
         }
         val d = context.resources.displayMetrics.density
+        val bottomDp = if (showDirections) 460 else 270
         m.animateCamera(
             CameraUpdateFactory.newLatLngBounds(
-                bounds, (40 * d).toInt(), (140 * d).toInt(), (40 * d).toInt(), (320 * d).toInt()
+                bounds, (40 * d).toInt(), (130 * d).toInt(), (40 * d).toInt(), (bottomDp * d).toInt()
             )
         )
     }
@@ -192,22 +260,59 @@ fun MapScreen(
 
         Column(
             Modifier
-                .fillMaxSize()
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
                 .safeDrawingPadding()
                 .padding(12.dp)
         ) {
-            SearchPanel(
-                state = state,
-                focusManager = focusManager,
-                onQueryChange = viewModel::onQueryChange,
-                onSearch = viewModel::search,
-                onSelect = viewModel::onSelect,
-            )
-            Spacer(Modifier.weight(1f))
-            state.selected?.let { place ->
+            if (navActive) {
+                NavigationBanner(navState)
+            } else {
+                SearchPanel(
+                    state = state,
+                    focusManager = focusManager,
+                    onQueryChange = viewModel::onQueryChange,
+                    onSearch = viewModel::search,
+                    onSelect = viewModel::onSelect,
+                )
+            }
+        }
+
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .safeDrawingPadding()
+                .padding(12.dp),
+            horizontalAlignment = Alignment.End,
+        ) {
+            FilledTonalButton(
+                onClick = {
+                    val m = map
+                    if (!hasLocationPermission) {
+                        requestLocation()
+                    } else if (m != null && m.locationComponent.isLocationComponentActivated) {
+                        m.locationComponent.cameraMode =
+                            if (navActive) CameraMode.TRACKING_GPS else CameraMode.TRACKING
+                    }
+                }
+            ) {
+                Text(stringResource(if (navActive) R.string.nav_recenter else R.string.my_location))
+            }
+            Spacer(Modifier.height(8.dp))
+
+            val place = state.selected
+            if (navActive) {
+                NavigationBottomBar(
+                    nav = navState,
+                    onEnd = { NavigationController.stop(context) },
+                )
+            } else if (place != null) {
                 RoutePanel(
                     place = place,
                     state = routeState,
+                    showDirections = showDirections,
+                    onToggleDirections = { showDirections = !showDirections },
                     onModeChange = routeViewModel::setMode,
                     onCalculate = {
                         val m = map
@@ -222,28 +327,19 @@ fun MapScreen(
                         routeViewModel.calculate(origin, place)
                     },
                     onSelectRoute = routeViewModel::selectRoute,
+                    onStart = {
+                        when {
+                            !hasFineLocation -> requestLocation()
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                !askedNotifications && !context.hasNotificationPermission() -> {
+                                askedNotifications = true
+                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            else -> startNavigation()
+                        }
+                    },
                     onClose = viewModel::onClearSelection,
                 )
-                Spacer(Modifier.height(8.dp))
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                FilledTonalButton(
-                    onClick = {
-                        val m = map
-                        if (!hasLocationPermission) {
-                            permissionLauncher.launch(
-                                arrayOf(
-                                    Manifest.permission.ACCESS_FINE_LOCATION,
-                                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                                )
-                            )
-                        } else if (m != null && m.locationComponent.isLocationComponentActivated) {
-                            m.locationComponent.cameraMode = CameraMode.TRACKING
-                        }
-                    }
-                ) {
-                    Text(stringResource(R.string.my_location))
-                }
             }
         }
     }
@@ -294,7 +390,7 @@ private fun SearchPanel(
                 )
             }
             if (state.results.isNotEmpty()) {
-                LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                LazyColumn(Modifier.heightIn(max = 260.dp)) {
                     items(state.results) { place ->
                         ResultRow(place = place, onClick = { onSelect(place) })
                     }
@@ -328,23 +424,34 @@ private fun ResultRow(place: PlaceResult, onClick: () -> Unit) {
     }
 }
 
+/**
+ * Scheda in basso, compatta di default: nome, mezzo, riepilogo e pulsante Avvia.
+ * Le indicazioni passo passo si aprono solo a richiesta, così la mappa resta visibile.
+ */
 @Composable
 private fun RoutePanel(
     place: PlaceResult,
     state: RouteUiState,
+    showDirections: Boolean,
+    onToggleDirections: () -> Unit,
     onModeChange: (TravelMode) -> Unit,
     onCalculate: () -> Unit,
     onSelectRoute: (Int) -> Unit,
+    onStart: () -> Unit,
     onClose: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 6.dp,
         shadowElevation = 8.dp,
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     text = place.name,
                     style = MaterialTheme.typography.titleMedium,
@@ -354,12 +461,15 @@ private fun RoutePanel(
                 )
                 TextButton(onClick = onClose) { Text(stringResource(R.string.route_close)) }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 ModeButton(R.string.mode_car, state.mode == TravelMode.CAR) { onModeChange(TravelMode.CAR) }
                 ModeButton(R.string.mode_walk, state.mode == TravelMode.WALK) { onModeChange(TravelMode.WALK) }
                 ModeButton(R.string.mode_bike, state.mode == TravelMode.BIKE) { onModeChange(TravelMode.BIKE) }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
             val route = state.routes.getOrNull(state.selectedIndex)
             if (route == null) {
@@ -381,39 +491,67 @@ private fun RoutePanel(
                     )
                 }
             } else {
-                RouteSummary(route)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "${formatDuration(route.durationSeconds)} · ${formatDistance(route.distanceMeters)}",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = stringResource(R.string.route_arrival, arrivalTime(route.durationSeconds)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Button(onClick = onStart) { Text(stringResource(R.string.route_start)) }
+                }
                 if (state.routes.size > 1) {
                     Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         state.routes.forEachIndexed { index, alt ->
                             val label = stringResource(
                                 R.string.route_alternative, index + 1, formatDuration(alt.durationSeconds)
                             )
                             if (index == state.selectedIndex) {
-                                FilledTonalButton(onClick = { onSelectRoute(index) }) { Text(label) }
+                                FilledTonalButton(onClick = { onSelectRoute(index) }) { Text(label, maxLines = 1) }
                             } else {
-                                OutlinedButton(onClick = { onSelectRoute(index) }) { Text(label) }
+                                OutlinedButton(onClick = { onSelectRoute(index) }) { Text(label, maxLines = 1) }
                             }
                         }
                     }
                 }
-                LazyColumn(Modifier.heightIn(max = 160.dp).padding(top = 8.dp)) {
-                    items(route.maneuvers) { m ->
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = m.instruction,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = formatDistance(m.distanceMeters),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
+                TextButton(onClick = onToggleDirections) {
+                    Text(stringResource(if (showDirections) R.string.directions_hide else R.string.directions_show))
+                }
+                if (showDirections) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 240.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        route.maneuvers.forEach { m ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = m.instruction,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = formatDistance(m.distanceMeters),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 12.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -421,7 +559,6 @@ private fun RoutePanel(
                     text = stringResource(R.string.route_note),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
                 )
             }
         }
@@ -431,25 +568,121 @@ private fun RoutePanel(
 @Composable
 private fun ModeButton(@StringRes label: Int, selected: Boolean, onClick: () -> Unit) {
     if (selected) {
-        FilledTonalButton(onClick = onClick) { Text(stringResource(label)) }
+        FilledTonalButton(onClick = onClick) { Text(stringResource(label), maxLines = 1) }
     } else {
-        OutlinedButton(onClick = onClick) { Text(stringResource(label)) }
+        OutlinedButton(onClick = onClick) { Text(stringResource(label), maxLines = 1) }
+    }
+}
+
+/** Banner di guida in alto: distanza e istruzione in grande, leggibili a colpo d'occhio. */
+@Composable
+private fun NavigationBanner(nav: NavigationUiState) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 6.dp,
+        shadowElevation = 8.dp,
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+            when {
+                nav.phase == NavPhase.ARRIVED -> Text(
+                    text = stringResource(R.string.nav_arrived),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                !nav.hasFix -> Text(
+                    text = stringResource(R.string.nav_waiting_gps),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                nav.recalculating -> Text(
+                    text = stringResource(R.string.nav_recalculating),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+                else -> {
+                    nav.distanceToUpcomingMeters?.let {
+                        Text(
+                            text = formatDistance(it),
+                            style = MaterialTheme.typography.displaySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Text(
+                        text = nav.upcomingInstruction ?: stringResource(R.string.nav_follow_route),
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                }
+            }
+            if (nav.voiceAvailable == false) {
+                Text(
+                    text = stringResource(R.string.nav_voice_unavailable),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun RouteSummary(route: Route) {
-    Column {
-        Text(
-            text = "${formatDuration(route.durationSeconds)} · ${formatDistance(route.distanceMeters)}",
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.secondary,
-        )
-        Text(
-            text = stringResource(R.string.route_arrival, arrivalTime(route.durationSeconds)),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+private fun NavigationBottomBar(nav: NavigationUiState, onEnd: () -> Unit) {
+    val arrived = nav.phase == NavPhase.ARRIVED
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 6.dp,
+        shadowElevation = 8.dp,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                val seconds = nav.remainingSeconds
+                val meters = nav.remainingMeters
+                if (!arrived && seconds != null && meters != null) {
+                    Text(
+                        text = formatDuration(seconds),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = "${formatDistance(meters)} · " +
+                            stringResource(R.string.route_arrival, arrivalTime(seconds)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        text = nav.destinationName,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            nav.speedKmh?.let {
+                if (nav.mode == TravelMode.CAR && !arrived) {
+                    Text(
+                        text = "${it.toInt()} km/h",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(end = 16.dp),
+                    )
+                }
+            }
+            Button(
+                onClick = onEnd,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.tertiary,
+                    contentColor = MaterialTheme.colorScheme.onTertiary,
+                ),
+            ) {
+                Text(stringResource(if (arrived) R.string.nav_done else R.string.nav_end))
+            }
+        }
     }
 }
 
@@ -469,10 +702,17 @@ private fun SearchError.messageRes(): Int = when (this) {
     SearchError.RATE_LIMITED -> R.string.error_rate_limited
 }
 
-private fun Context.hasLocationPermission(): Boolean =
+private fun Context.hasFineLocationPermission(): Boolean =
     ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
-        PackageManager.PERMISSION_GRANTED ||
+        PackageManager.PERMISSION_GRANTED
+
+private fun Context.hasAnyLocationPermission(): Boolean =
+    hasFineLocationPermission() ||
         ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+
+private fun Context.hasNotificationPermission(): Boolean =
+    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
         PackageManager.PERMISSION_GRANTED
 
 @SuppressLint("MissingPermission")
@@ -484,10 +724,10 @@ private fun enableLocation(context: Context, map: MapLibreMap, style: Style) {
                 .useDefaultLocationEngine(true)
                 .build()
         )
+        component.isLocationComponentEnabled = true
+        component.cameraMode = CameraMode.TRACKING
+        component.renderMode = RenderMode.COMPASS
     }
-    component.isLocationComponentEnabled = true
-    component.cameraMode = CameraMode.TRACKING
-    component.renderMode = RenderMode.COMPASS
 }
 
 private const val RESULT_SOURCE_ID = "search-result-source"
@@ -498,8 +738,8 @@ private fun addResultLayer(style: Style) {
     style.addLayer(
         CircleLayer(RESULT_LAYER_ID, RESULT_SOURCE_ID).withProperties(
             PropertyFactory.circleRadius(9f),
-            PropertyFactory.circleColor(AndroidColor.parseColor("#22D3EE")),
-            PropertyFactory.circleStrokeColor(AndroidColor.parseColor("#05070A")),
+            PropertyFactory.circleColor(AndroidColor.parseColor("#FF2A85")),
+            PropertyFactory.circleStrokeColor(AndroidColor.parseColor("#0B0F19")),
             PropertyFactory.circleStrokeWidth(3f),
         )
     )
@@ -522,10 +762,10 @@ private const val ROUTE_MAIN_LAYER_ID = "route-main-layer"
 private fun addRouteLayers(style: Style) {
     style.addSource(GeoJsonSource(ROUTE_ALT_SOURCE_ID))
     style.addSource(GeoJsonSource(ROUTE_MAIN_SOURCE_ID))
-    // Sotto il pallino della destinazione: prima le alternative (grigie), poi il percorso scelto.
+    // Sotto il pallino della destinazione: prima le alternative (spente), poi il percorso scelto.
     style.addLayerBelow(
         LineLayer(ROUTE_ALT_LAYER_ID, ROUTE_ALT_SOURCE_ID).withProperties(
-            PropertyFactory.lineColor(AndroidColor.parseColor("#5B6675")),
+            PropertyFactory.lineColor(AndroidColor.parseColor("#3A4766")),
             PropertyFactory.lineWidth(5f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
@@ -534,7 +774,7 @@ private fun addRouteLayers(style: Style) {
     )
     style.addLayerBelow(
         LineLayer(ROUTE_MAIN_LAYER_ID, ROUTE_MAIN_SOURCE_ID).withProperties(
-            PropertyFactory.lineColor(AndroidColor.parseColor("#2D7BFF")),
+            PropertyFactory.lineColor(AndroidColor.parseColor("#00F0FF")),
             PropertyFactory.lineWidth(7f),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),

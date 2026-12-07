@@ -4,26 +4,34 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 
 private val DarkColors = darkColorScheme(
-    primary = ElectricBlue,
-    onPrimary = White,
-    secondary = Cyan,
-    onSecondary = DeepBlack,
-    tertiary = Violet,
-    onTertiary = White,
-    background = DeepBlack,
-    onBackground = White,
-    surface = Anthracite,
-    onSurface = White,
-    surfaceVariant = AnthraciteHigh,
+    primary = ElectricCyan,
+    onPrimary = DeepNight,
+    primaryContainer = NightSurfaceHigh,
+    onPrimaryContainer = ElectricCyan,
+    secondary = ElectricCyan,
+    onSecondary = DeepNight,
+    secondaryContainer = NightSurfaceHigh,
+    onSecondaryContainer = ElectricCyan,
+    tertiary = NeonMagenta,
+    onTertiary = PureWhite,
+    error = NeonMagenta,
+    onError = PureWhite,
+    background = DeepNight,
+    onBackground = IceWhite,
+    surface = NightSurface,
+    onSurface = IceWhite,
+    surfaceVariant = NightSurfaceHigh,
     onSurfaceVariant = MutedText,
+    outline = NightOutline,
+    outlineVariant = NightOutline,
 )
 
 private val LightColors = lightColorScheme(
-    primary = ElectricBlue,
-    secondary = Cyan,
-    tertiary = Violet,
+    primary = Color(0xFF00727A),
+    tertiary = NeonMagenta,
 )
 
 /**
@@ -31,7 +39,7 @@ private val LightColors = lightColorScheme(
  * esplicitamente (in futuro dalle impostazioni, via DataStore).
  */
 @Composable
-fun NavigatorTheme(
+fun NavigoTheme(
     darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {

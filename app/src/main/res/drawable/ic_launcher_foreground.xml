@@ -3,7 +3,18 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Anello orbitale sottile -->
     <path
-        android:fillColor="@color/icon_foreground"
-        android:pathData="M54,28 L74,78 L54,68 L34,78 Z" />
+        android:pathData="M24,54 A30,30 0 1 1 84,54 A30,30 0 1 1 24,54 Z"
+        android:strokeColor="#6600F0FF"
+        android:strokeWidth="2.5"
+        android:fillColor="#00000000" />
+    <!-- Chevron di navigazione -->
+    <path
+        android:fillColor="#00F0FF"
+        android:pathData="M54,35 L68,69 L54,61 L40,69 Z" />
+    <!-- Punto destinazione sull'anello -->
+    <path
+        android:fillColor="#FF2A85"
+        android:pathData="M70.7,32.8 A4.5,4.5 0 1 1 79.7,32.8 A4.5,4.5 0 1 1 70.7,32.8 Z" />
 </vector>

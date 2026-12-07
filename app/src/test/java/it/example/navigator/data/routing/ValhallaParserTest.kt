@@ -13,7 +13,7 @@ class ValhallaParserTest {
             "legs": [{
               "shape": "_hucvA_vemQowHowHowHowH",
               "maneuvers": [
-                {"instruction": "Dirigiti a nord su Via di Prova.", "length": 0.35, "time": 60.0},
+                {"instruction": "Dirigiti a nord su Via di Prova.", "length": 0.35, "time": 60.0, "begin_shape_index": 0},
                 {"instruction": "", "length": 0.1, "time": 10.0},
                 {"instruction": "Sei arrivato a destinazione.", "length": 0.0, "time": 0.0}
               ]
@@ -46,6 +46,13 @@ class ValhallaParserTest {
         assertEquals(2, maneuvers.size)
         assertEquals("Dirigiti a nord su Via di Prova.", maneuvers[0].instruction)
         assertEquals(350.0, maneuvers[0].distanceMeters, 1e-6)
+    }
+
+    @Test
+    fun readsBeginShapeIndexWhenPresent() {
+        val maneuvers = ValhallaParser.parse(fixture)[0].maneuvers
+        assertEquals(0, maneuvers[0].beginShapeIndex)
+        assertEquals(-1, maneuvers[1].beginShapeIndex)
     }
 
     @Test
