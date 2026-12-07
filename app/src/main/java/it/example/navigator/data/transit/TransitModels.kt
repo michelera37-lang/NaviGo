@@ -1,14 +1,11 @@
 package it.example.navigator.data.transit
 
+import java.time.LocalDate
+import java.time.LocalTime
+
 enum class TransitOperator(val displayName: String, val downloadUrl: String) {
-    ATB(
-        displayName = "ATB",
-        downloadUrl = "https://www.cciss.it/nap/mmtis/public/api/v1/download/blob/Asset/131309/checkedResource",
-    ),
-    TEB(
-        displayName = "TEB",
-        downloadUrl = "https://www.cciss.it/nap/mmtis/public/api/v1/download/blob/Asset/663958/checkedResource",
-    ),
+    ATB("ATB", "https://www.cciss.it/nap/mmtis/public/api/v1/download/blob/Asset/131309/checkedResource"),
+    TEB("TEB", "https://www.cciss.it/nap/mmtis/public/api/v1/download/blob/Asset/663958/checkedResource"),
 }
 
 data class TransitStop(
@@ -17,12 +14,33 @@ data class TransitStop(
     val latitude: Double,
     val longitude: Double,
     val operator: TransitOperator,
+    val privateCode: String = "",
 )
 
-/**
- * NeTEx GML positions in the Italian snapshots are published as "latitude longitude"
- * (for example: "45.693769 9.671016"). Returns null for malformed/out-of-range values.
- */
+data class TransitLine(
+    val id: String,
+    val publicCode: String,
+    val name: String,
+    val mode: String,
+    val operator: TransitOperator,
+)
+
+data class TransitDeparture(
+    val journeyId: String,
+    val line: TransitLine,
+    val direction: String,
+    val departure: LocalTime?,
+    val arrival: LocalTime?,
+    val stopSequence: Int,
+)
+
+data class TransitStopDetails(
+    val stop: TransitStop,
+    val lines: List<TransitLine>,
+    val departures: List<TransitDeparture>,
+    val serviceDate: LocalDate,
+)
+
 internal fun parseNetexCoordinatePair(value: String): Pair<Double, Double>? {
     val parts = value.trim().split(Regex("\\s+"))
     if (parts.size < 2) return null
