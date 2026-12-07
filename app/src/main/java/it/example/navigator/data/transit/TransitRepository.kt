@@ -88,6 +88,11 @@ class TransitRepository(context: Context) {
             .filter { it.publicCode == stop.privateCode }
             .map { it.id }
             .toSet()
+        val servedLines = data.patterns.values
+            .filter { pattern -> pattern.points.any { it.scheduledPointRef in matchingScheduledIds } }
+            .mapNotNull { data.lines[it.lineRef] }
+            .distinctBy { it.id }
+            .sortedBy { it.publicCode }
         val departures = mutableListOf<TransitDeparture>()
         data.journeys.forEach { journey ->
             val pattern = data.patterns[journey.patternRef] ?: return@forEach
@@ -111,7 +116,7 @@ class TransitRepository(context: Context) {
             .sortedWith(compareBy<TransitDeparture>({ it.departure ?: LocalTime.MAX }, { it.line.publicCode }))
         TransitStopDetails(
             stop = stop,
-            lines = ordered.map { it.line }.distinctBy { it.id }.sortedBy { it.publicCode },
+            lines = servedLines,
             departures = ordered,
             serviceDate = date,
         )
